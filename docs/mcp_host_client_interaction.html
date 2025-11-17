@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Host-Client Interaction</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #6b46c1 0%, #2563eb 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1a202c;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 40px;
+            font-size: 1.2em;
+        }
+        .diagram-container {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 20px;
+            overflow-x: auto;
+            margin-bottom: 30px;
+        }
+        svg {
+            width: 100%;
+            height: auto;
+            min-width: 1300px;
+        }
+        .code-example {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+        .code-example pre {
+            margin: 0;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .code-example .comment {
+            color: #94a3b8;
+        }
+        .code-example .keyword {
+            color: #c084fc;
+        }
+        .code-example .function {
+            color: #60a5fa;
+        }
+        .code-example .string {
+            color: #86efac;
+        }
+        .code-example .object {
+            color: #fbbf24;
+        }
+        .interaction-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .interaction-card {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+        }
+        .interaction-card h3 {
+            color: #1e293b;
+            margin-top: 0;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .interaction-card .icon {
+            width: 28px;
+            height: 28px;
+            background: #3b82f6;
+            color: white;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .interaction-card p {
+            color: #475569;
+            line-height: 1.6;
+            margin: 10px 0;
+        }
+        .api-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .api-table th {
+            background: #1e293b;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 500;
+        }
+        .api-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #475569;
+        }
+        .api-table tr:last-child td {
+            border-bottom: none;
+        }
+        .api-table tr:hover {
+            background: #f8fafc;
+        }
+        .api-table code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            color: #0f172a;
+        }
+        .flow-section {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .flow-section h3 {
+            color: #1e293b;
+            margin-top: 0;
+        }
+        .flow-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            margin: 15px 0;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 6px;
+        }
+        .flow-step .step-number {
+            width: 30px;
+            height: 30px;
+            background: #3b82f6;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .flow-step .step-content {
+            flex: 1;
+        }
+        .flow-step .step-content strong {
+            color: #1e293b;
+        }
+        .highlight {
+            background: #fef3c7;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MCP Host-Client Interaction</h1>
+        <div class="subtitle">Internal API Communication Between Host Application and Embedded MCP Client</div>
+        
+        <div class="diagram-container">
+            <svg viewBox="0 0 1300 900" xmlns="http://www.w3.org/2000/svg">
+                <!-- Definitions -->
+                <defs>
+                    <linearGradient id="hostGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#dbeafe;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#bfdbfe;stop-opacity:1" />
+                    </linearGradient>
+                    <linearGradient id="clientGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#dcfce7;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#bbf7d0;stop-opacity:1" />
+                    </linearGradient>
+                    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+                    </filter>
+                    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#64748b" />
+                    </marker>
+                    <marker id="blueArrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#3b82f6" />
+                    </marker>
+                    <marker id="greenArrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#10b981" />
+                    </marker>
+                </defs>
+                
+                <!-- Background -->
+                <rect width="1300" height="900" fill="#f8fafc"/>
+                
+                <!-- Title -->
+                <text x="650" y="35" font-size="24" font-weight="bold" text-anchor="middle" fill="#1e293b">
+                    Host-Client Internal Communication
+                </text>
+                
+                <!-- Application Process Container -->
+                <rect x="50" y="70" width="1200" height="800" rx="15" fill="#ffffff" stroke="#cbd5e0" stroke-width="2" stroke-dasharray="8,4"/>
+                <text x="70" y="95" font-size="14" font-weight="bold" fill="#64748b">APPLICATION PROCESS (e.g., Claude Desktop)</text>
+                
+                <!-- MCP Host Section -->
+                <g id="mcp-host">
+                    <rect x="100" y="120" width="500" height="700" rx="10" fill="url(#hostGradient)" stroke="#3b82f6" stroke-width="2" filter="url(#shadow)"/>
+                    <text x="350" y="150" font-size="18" font-weight="bold" text-anchor="middle" fill="#1e40af">MCP HOST</text>
+                    
+                    <!-- Host Components -->
+                    <rect x="130" y="170" width="200" height="50" rx="5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+                    <text x="230" y="190" font-size="12" text-anchor="middle" fill="#1e293b">User Interface Layer</text>
+                    <text x="230" y="207" font-size="10" text-anchor="middle" fill="#64748b">Chat UI, IDE Integration</text>
+                    
+                    <rect x="130" y="240" width="200" height="50" rx="5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+                    <text x="230" y="260" font-size="12" text-anchor="middle" fill="#1e293b">LLM Integration</text>
+                    <text x="230" y="277" font-size="10" text-anchor="middle" fill="#64748b">Claude, GPT, Local Models</text>
+                    
+                    <rect x="130" y="310" width="200" height="50" rx="5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+                    <text x="230" y="330" font-size="12" text-anchor="middle" fill="#1e293b">Context Manager</text>
+                    <text x="230" y="347" font-size="10" text-anchor="middle" fill="#64748b">Conversation State</text>
+                    
+                    <rect x="130" y="380" width="200" height="50" rx="5" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+                    <text x="230" y="400" font-size="12" text-anchor="middle" fill="#1e293b">Tool Orchestrator</text>
+                    <text x="230" y="417" font-size="10" text-anchor="middle" fill="#64748b">Decision & Execution</text>
+                    
+                    <!-- API Interface Box -->
+                    <rect x="360" y="170" width="210" height="430" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+                    <text x="465" y="195" font-size="13" font-weight="bold" text-anchor="middle" fill="#1e40af">Host → Client API</text>
+                    
+                    <!-- API Methods -->
+                    <rect x="375" y="210" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="230" font-size="11" text-anchor="middle" fill="#1e293b">client.initialize(config)</text>
+                    
+                    <rect x="375" y="250" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="270" font-size="11" text-anchor="middle" fill="#1e293b">client.connect(serverUri)</text>
+                    
+                    <rect x="375" y="290" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="310" font-size="11" text-anchor="middle" fill="#1e293b">client.listTools()</text>
+                    
+                    <rect x="375" y="330" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="350" font-size="11" text-anchor="middle" fill="#1e293b">client.callTool(name, args)</text>
+                    
+                    <rect x="375" y="370" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="390" font-size="11" text-anchor="middle" fill="#1e293b">client.listResources()</text>
+                    
+                    <rect x="375" y="410" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="430" font-size="11" text-anchor="middle" fill="#1e293b">client.readResource(uri)</text>
+                    
+                    <rect x="375" y="450" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="470" font-size="11" text-anchor="middle" fill="#1e293b">client.complete(prompt)</text>
+                    
+                    <rect x="375" y="490" width="180" height="30" rx="3" fill="#ffffff" stroke="#60a5fa" stroke-width="1"/>
+                    <text x="465" y="510" font-size="11" text-anchor="middle" fill="#1e293b">client.disconnect()</text>
+                    
+                    <!-- Event Handlers Box -->
+                    <rect x="360" y="620" width="210" height="170" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+                    <text x="465" y="645" font-size="13" font-weight="bold" text-anchor="middle" fill="#14532d">Client → Host Events</text>
+                    
+                    <!-- Events -->
+                    <rect x="375" y="660" width="180" height="25" rx="3" fill="#ffffff" stroke="#4ade80" stroke-width="1"/>
+                    <text x="465" y="677" font-size="11" text-anchor="middle" fill="#1e293b">onToolsChanged</text>
+                    
+                    <rect x="375" y="695" width="180" height="25" rx="3" fill="#ffffff" stroke="#4ade80" stroke-width="1"/>
+                    <text x="465" y="712" font-size="11" text-anchor="middle" fill="#1e293b">onResourcesChanged</text>
+                    
+                    <rect x="375" y="730" width="180" height="25" rx="3" fill="#ffffff" stroke="#4ade80" stroke-width="1"/>
+                    <text x="465" y="747" font-size="11" text-anchor="middle" fill="#1e293b">onProgress</text>
+                    
+                    <rect x="375" y="765" width="180" height="25" rx="3" fill="#ffffff" stroke="#4ade80" stroke-width="1"/>
+                    <text x="465" y="782" font-size="11" text-anchor="middle" fill="#1e293b">onError</text>
+                </g>
+                
+                <!-- MCP Client Section -->
+                <g id="mcp-client">
+                    <rect x="700" y="120" width="500" height="700" rx="10" fill="url(#clientGradient)" stroke="#10b981" stroke-width="2" filter="url(#shadow)"/>
+                    <text x="950" y="150" font-size="18" font-weight="bold" text-anchor="middle" fill="#14532d">MCP CLIENT (SDK)</text>
+                    
+                    <!-- Client Components -->
+                    <rect x="730" y="170" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="190" font-size="12" text-anchor="middle" fill="#1e293b">Connection Manager</text>
+                    <text x="830" y="207" font-size="10" text-anchor="middle" fill="#64748b">Server Connections</text>
+                    
+                    <rect x="730" y="240" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="260" font-size="12" text-anchor="middle" fill="#1e293b">Protocol Handler</text>
+                    <text x="830" y="277" font-size="10" text-anchor="middle" fill="#64748b">JSON-RPC 2.0</text>
+                    
+                    <rect x="730" y="310" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="330" font-size="12" text-anchor="middle" fill="#1e293b">Transport Layer</text>
+                    <text x="830" y="347" font-size="10" text-anchor="middle" fill="#64748b">stdio, SSE, WebSocket</text>
+                    
+                    <rect x="730" y="380" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="400" font-size="12" text-anchor="middle" fill="#1e293b">Capability Cache</text>
+                    <text x="830" y="417" font-size="10" text-anchor="middle" fill="#64748b">Tools & Resources</text>
+                    
+                    <rect x="730" y="450" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="470" font-size="12" text-anchor="middle" fill="#1e293b">Request Queue</text>
+                    <text x="830" y="487" font-size="10" text-anchor="middle" fill="#64748b">Async Operations</text>
+                    
+                    <rect x="730" y="520" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="540" font-size="12" text-anchor="middle" fill="#1e293b">Response Parser</text>
+                    <text x="830" y="557" font-size="10" text-anchor="middle" fill="#64748b">Data Transformation</text>
+                    
+                    <rect x="730" y="590" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="610" font-size="12" text-anchor="middle" fill="#1e293b">Error Handler</text>
+                    <text x="830" y="627" font-size="10" text-anchor="middle" fill="#64748b">Retry & Recovery</text>
+                    
+                    <rect x="730" y="660" width="200" height="50" rx="5" fill="#ffffff" stroke="#10b981" stroke-width="1"/>
+                    <text x="830" y="680" font-size="12" text-anchor="middle" fill="#1e293b">Event Emitter</text>
+                    <text x="830" y="697" font-size="10" text-anchor="middle" fill="#64748b">Callback Management</text>
+                    
+                    <!-- State Box -->
+                    <rect x="960" y="240" width="210" height="200" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+                    <text x="1065" y="265" font-size="13" font-weight="bold" text-anchor="middle" fill="#78350f">Client State</text>
+                    
+                    <text x="975" y="290" font-size="11" fill="#92400e">• Connected Servers []</text>
+                    <text x="975" y="310" font-size="11" fill="#92400e">• Available Tools Map</text>
+                    <text x="975" y="330" font-size="11" fill="#92400e">• Resource Registry</text>
+                    <text x="975" y="350" font-size="11" fill="#92400e">• Active Requests</text>
+                    <text x="975" y="370" font-size="11" fill="#92400e">• Session Context</text>
+                    <text x="975" y="390" font-size="11" fill="#92400e">• Error State</text>
+                    <text x="975" y="410" font-size="11" fill="#92400e">• Configuration</text>
+                    <text x="975" y="430" font-size="11" fill="#92400e">• Metrics/Telemetry</text>
+                </g>
+                
+                <!-- Interaction Arrows -->
+                <g id="interactions">
+                    <!-- API Calls -->
+                    <line x1="570" y1="225" x2="730" y2="195" stroke="#3b82f6" stroke-width="2" marker-end="url(#blueArrow)"/>
+                    <text x="650" y="205" font-size="10" fill="#3b82f6" text-anchor="middle">initialize</text>
+                    
+                    <line x1="570" y1="305" x2="730" y2="265" stroke="#3b82f6" stroke-width="2" marker-end="url(#blueArrow)"/>
+                    <text x="650" y="280" font-size="10" fill="#3b82f6" text-anchor="middle">listTools</text>
+                    
+                    <line x1="570" y1="345" x2="730" y2="335" stroke="#3b82f6" stroke-width="2" marker-end="url(#blueArrow)"/>
+                    <text x="650" y="335" font-size="10" fill="#3b82f6" text-anchor="middle">callTool</text>
+                    
+                    <line x1="570" y1="425" x2="730" y2="405" stroke="#3b82f6" stroke-width="2" marker-end="url(#blueArrow)"/>
+                    <text x="650" y="410" font-size="10" fill="#3b82f6" text-anchor="middle">readResource</text>
+                    
+                    <!-- Events/Callbacks -->
+                    <line x1="730" y1="685" x2="570" y2="672" stroke="#10b981" stroke-width="2" marker-end="url(#greenArrow)"/>
+                    <text x="650" y="675" font-size="10" fill="#10b981" text-anchor="middle">onToolsChanged</text>
+                    
+                    <line x1="730" y1="697" x2="570" y2="710" stroke="#10b981" stroke-width="2" marker-end="url(#greenArrow)"/>
+                    <text x="650" y="705" font-size="10" fill="#10b981" text-anchor="middle">onResourcesChanged</text>
+                    
+                    <line x1="730" y1="615" x2="570" y2="747" stroke="#10b981" stroke-width="2" marker-end="url(#greenArrow)"/>
+                    <text x="650" y="680" font-size="10" fill="#10b981" text-anchor="middle">onProgress</text>
+                    
+                    <line x1="730" y1="627" x2="570" y2="780" stroke="#10b981" stroke-width="2" marker-end="url(#greenArrow)"/>
+                    <text x="650" y="705" font-size="10" fill="#10b981" text-anchor="middle">onError</text>
+                </g>
+                
+                <!-- External Communication -->
+                <rect x="960" y="500" width="210" height="120" rx="8" fill="#fce7f3" stroke="#ec4899" stroke-width="2"/>
+                <text x="1065" y="525" font-size="13" font-weight="bold" text-anchor="middle" fill="#831843">External Communication</text>
+                <text x="975" y="550" font-size="11" fill="#be185d">To MCP Servers:</text>
+                <text x="980" y="570" font-size="10" fill="#831843">• JSON-RPC over stdio</text>
+                <text x="980" y="588" font-size="10" fill="#831843">• Server-Sent Events</text>
+                <text x="980" y="606" font-size="10" fill="#831843">• WebSocket (future)</text>
+                
+                <!-- Communication Type Legend -->
+                <rect x="100" y="530" width="240" height="100" rx="5" fill="#ffffff" stroke="#cbd5e0" stroke-width="1"/>
+                <text x="120" y="555" font-size="12" font-weight="bold" fill="#1e293b">Communication Types</text>
+                <text x="120" y="580" font-size="11" fill="#3b82f6">→ Synchronous API Calls</text>
+                <text x="120" y="600" font-size="11" fill="#10b981">← Async Events/Callbacks</text>
+                <text x="120" y="620" font-size="11" fill="#64748b">― Internal References</text>
+            </svg>
+        </div>
+        
+        <div class="code-example">
+            <pre><span class="comment">// Example: Host initializing and using MCP Client (TypeScript)</span>
+<span class="keyword">import</span> { <span class="object">Client</span> } <span class="keyword">from</span> <span class="string">'@modelcontextprotocol/sdk'</span>;
+
+<span class="keyword">class</span> <span class="object">AIApplication</span> {
+  <span class="keyword">private</span> mcpClient: <span class="object">Client</span>;
+
+  <span class="keyword">async</span> <span class="function">initialize</span>() {
+    <span class="comment">// 1. Create and configure the MCP client</span>
+    <span class="keyword">this</span>.mcpClient = <span class="keyword">new</span> <span class="object">Client</span>({
+      name: <span class="string">'claude-desktop'</span>,
+      version: <span class="string">'1.0.0'</span>
+    });
+
+    <span class="comment">// 2. Register event handlers</span>
+    <span class="keyword">this</span>.mcpClient.<span class="function">on</span>(<span class="string">'toolsChanged'</span>, <span class="keyword">this</span>.<span class="function">handleToolsUpdate</span>);
+    <span class="keyword">this</span>.mcpClient.<span class="function">on</span>(<span class="string">'error'</span>, <span class="keyword">this</span>.<span class="function">handleError</span>);
+    <span class="keyword">this</span>.mcpClient.<span class="function">on</span>(<span class="string">'progress'</span>, <span class="keyword">this</span>.<span class="function">updateProgressBar</span>);
+
+    <span class="comment">// 3. Connect to MCP servers</span>
+    <span class="keyword">await</span> <span class="keyword">this</span>.mcpClient.<span class="function">connect</span>({
+      serverUri: <span class="string">'stdio://./mcp-filesystem-server'</span>,
+      transport: <span class="string">'stdio'</span>
+    });
+
+    <span class="comment">// 4. Discover available capabilities</span>
+    <span class="keyword">const</span> tools = <span class="keyword">await</span> <span class="keyword">this</span>.mcpClient.<span class="function">listTools</span>();
+    <span class="keyword">const</span> resources = <span class="keyword">await</span> <span class="keyword">this</span>.mcpClient.<span class="function">listResources</span>();
+  }
+
+  <span class="keyword">async</span> <span class="function">processUserQuery</span>(query: <span class="keyword">string</span>) {
+    <span class="comment">// 5. LLM determines tool usage</span>
+    <span class="keyword">const</span> toolDecision = <span class="keyword">await</span> <span class="keyword">this</span>.<span class="function">llm</span>.<span class="function">analyze</span>(query);
+    
+    <span class="keyword">if</span> (toolDecision.requiresTool) {
+      <span class="comment">// 6. Host calls client to execute tool</span>
+      <span class="keyword">const</span> result = <span class="keyword">await</span> <span class="keyword">this</span>.mcpClient.<span class="function">callTool</span>({
+        name: toolDecision.toolName,
+        arguments: toolDecision.arguments
+      });
+      
+      <span class="comment">// 7. Process and display result</span>
+      <span class="keyword">return</span> <span class="keyword">this</span>.<span class="function">formatResponse</span>(result);
+    }
+  }
+
+  <span class="comment">// Event handlers</span>
+  <span class="keyword">private</span> <span class="function">handleToolsUpdate</span>(tools: <span class="object">Tool</span>[]) {
+    <span class="keyword">this</span>.<span class="function">updateAvailableTools</span>(tools);
+  }
+
+  <span class="keyword">private</span> <span class="function">handleError</span>(error: <span class="object">Error</span>) {
+    <span class="keyword">this</span>.<span class="function">showErrorToUser</span>(error.message);
+  }
+}</pre>
+        </div>
+        
+        <div class="flow-section">
+            <h3>🔄 Typical Interaction Flow</h3>
+            
+            <div class="flow-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <strong>Initialization:</strong> Host creates an MCP Client instance, passing configuration like app name, version, and settings.
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <strong>Event Registration:</strong> Host registers callbacks for client events (tool updates, errors, progress).
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <strong>Server Connection:</strong> Host instructs client to connect to MCP servers via <code>connect()</code> method.
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <strong>Capability Discovery:</strong> Host queries available tools and resources through <code>listTools()</code> and <code>listResources()</code>.
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <strong>Tool Invocation:</strong> When LLM decides to use a tool, host calls <code>callTool()</code> with tool name and arguments.
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">6</div>
+                <div class="step-content">
+                    <strong>Async Response:</strong> Client executes request, returns promise/future with result.
+                </div>
+            </div>
+            
+            <div class="flow-step">
+                <div class="step-number">7</div>
+                <div class="step-content">
+                    <strong>Event Notifications:</strong> Client emits events for state changes, which host handles via registered callbacks.
+                </div>
+            </div>
+        </div>
+        
+        <h3 style="margin-top: 30px; color: #1e293b;">API Reference</h3>
+        <table class="api-table">
+            <thead>
+                <tr>
+                    <th>Method</th>
+                    <th>Direction</th>
+                    <th>Description</th>
+                    <th>Return Type</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>initialize(config)</code></td>
+                    <td>Host → Client</td>
+                    <td>Initialize client with configuration</td>
+                    <td>Promise&lt;void&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>connect(serverUri)</code></td>
+                    <td>Host → Client</td>
+                    <td>Establish connection to MCP server</td>
+                    <td>Promise&lt;Connection&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>disconnect()</code></td>
+                    <td>Host → Client</td>
+                    <td>Close server connections</td>
+                    <td>Promise&lt;void&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>listTools()</code></td>
+                    <td>Host → Client</td>
+                    <td>Get available tools from connected servers</td>
+                    <td>Promise&lt;Tool[]&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>callTool(name, args)</code></td>
+                    <td>Host → Client</td>
+                    <td>Execute a tool with given arguments</td>
+                    <td>Promise&lt;ToolResult&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>listResources()</code></td>
+                    <td>Host → Client</td>
+                    <td>Get available resources</td>
+                    <td>Promise&lt;Resource[]&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>readResource(uri)</code></td>
+                    <td>Host → Client</td>
+                    <td>Read content from a resource</td>
+                    <td>Promise&lt;ResourceContent&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>complete(prompt)</code></td>
+                    <td>Host → Client</td>
+                    <td>Request completion from server (sampling)</td>
+                    <td>Promise&lt;Completion&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>on('event', handler)</code></td>
+                    <td>Host → Client</td>
+                    <td>Register event listener</td>
+                    <td>void</td>
+                </tr>
+                <tr>
+                    <td><code>onToolsChanged</code></td>
+                    <td>Client → Host</td>
+                    <td>Event: Available tools have changed</td>
+                    <td>Event&lt;Tool[]&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>onResourcesChanged</code></td>
+                    <td>Client → Host</td>
+                    <td>Event: Available resources updated</td>
+                    <td>Event&lt;Resource[]&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>onProgress</code></td>
+                    <td>Client → Host</td>
+                    <td>Event: Progress update for long operations</td>
+                    <td>Event&lt;Progress&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>onError</code></td>
+                    <td>Client → Host</td>
+                    <td>Event: Error occurred</td>
+                    <td>Event&lt;Error&gt;</td>
+                </tr>
+                <tr>
+                    <td><code>onNotification</code></td>
+                    <td>Client → Host</td>
+                    <td>Event: Server sent notification</td>
+                    <td>Event&lt;Notification&gt;</td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <div class="interaction-grid">
+            <div class="interaction-card">
+                <h3>
+                    <div class="icon">📝</div>
+                    Key Design Principles
+                </h3>
+                <p><strong>Separation of Concerns:</strong> The host handles UI and LLM logic, while the client manages protocol details.</p>
+                <p><strong>Async by Default:</strong> All client methods return promises/futures for non-blocking operation.</p>
+                <p><strong>Event-Driven Updates:</strong> Client emits events for state changes rather than polling.</p>
+                <p><strong>Stateless API:</strong> Each method call is independent; client manages connection state internally.</p>
+            </div>
+            
+            <div class="interaction-card">
+                <h3>
+                    <div class="icon">🔧</div>
+                    Implementation Languages
+                </h3>
+                <p><strong>TypeScript/JavaScript:</strong> Most common for web and Electron apps</p>
+                <p><strong>Python:</strong> For Python-based AI applications</p>
+                <p><strong>Rust:</strong> For high-performance native applications</p>
+                <p>The client SDK is typically imported as a library/package in the host's language.</p>
+            </div>
+            
+            <div class="interaction-card">
+                <h3>
+                    <div class="icon">⚡</div>
+                    Performance Considerations
+                </h3>
+                <p><strong>Connection Pooling:</strong> Client maintains persistent connections to servers</p>
+                <p><strong>Request Queuing:</strong> Client handles concurrent requests efficiently</p>
+                <p><strong>Caching:</strong> Tools and resources cached to avoid repeated discovery</p>
+                <p><strong>Error Recovery:</strong> Automatic retry logic with exponential backoff</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
